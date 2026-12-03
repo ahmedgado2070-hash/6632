@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>سجل الحضور والغياب الشهري - قارئ ومصدّر Excel XLSX</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+  body { margin: 0; padding: 15px; background-color: #f0f2f5; color: #1f2937; }
+  .toolbar {
+    background: #ffffff;
+    padding: 14px 18px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    margin-bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .toolbar-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  label { font-weight: 700; font-size: 13px; color: #374151; }
+  select, input[type="number"], input[type="text"] {
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 13px;
+    background: #fff;
+  }
+  .btn {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.2s;
+  }
+  .btn:hover { opacity: 0.9; }
+  .btn-upload { background: #16a34a; color: #fff; }
+  .btn-export { background: #1d4ed8; color: #fff; }
+  .btn-print { background: #475569; color: #fff; }
+  .btn-demo { background: #0d9488; color: #fff; }
+  .status-bar {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .status-bar.error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .status-bar.success { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+  .legend { display: flex; gap: 12px; font-size: 12px; }
+  .badge { padding: 3px 8px; border-radius: 4px; font-weight: 700; border: 1px solid #00000033; }
+  .bg-present { background: #92d050; color: #000; }
+  .bg-absent { background: #ff0000; color: #fff; }
+  .bg-other { background: #ffeb3b; color: #000; }
+  .table-wrapper {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    overflow-x: auto;
+    max-height: 75vh;
+    border: 1px solid #94a3b8;
+  }
+  table { border-collapse: collapse; width: max-content; min-width: 100%; text-align: center; font-size: 13px; }
+  th, td { border: 1px solid #475569; padding: 6px 10px; min-width: 92px; white-space: nowrap; }
+  thead th { position: sticky; top: 0; z-index: 10; background: #f8fafc; font-weight: 700; }
+  thead tr:nth-child(2) th { top: 31px; background: #e2e8f0; }
+  .sticky-col {
+    position: sticky;
+    right: 0;
+    z-index: 15;
+    background: #f1f5f9 !important;
+    font-weight: 800;
+    min-width: 95px;
+    border-left: 2px solid #1e293b;
+  }
+  thead .sticky-col { z-index: 25; background: #cbd5e1 !important; }
+  .cell-present { background-color: #92d050; color: #000000; font-weight: 700; }
+  .cell-absent { background-color: #ff0000; color: #ffffff; font-weight: 700; }
+  .cell-other { background-color: #ffeb3b; color: #000000; font-weight: 700; }
+  .cell-editable { cursor: pointer; }
+  .cell-editable:hover { outline: 2px solid #0284c7; outline-offset: -2px; }
+  .summary-col { background: #f8fafc; font-weight: 800; min-width: 85px; }
+  .sheet-selector { display: none; align-items: center; gap: 6px; }
+  @media print {
+    .toolbar, .status-bar { display: none !important; }
+    .table-wrapper { max-height: none; overflow: visible; box-shadow: none; }
+    body { padding: 0; background: #fff; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <input type="file" id="xlsxFileInput" accept=".xlsx,.xlsm,.csv,.txt" style="display:none">
+    <button type="button" class="btn btn-upload" onclick="document.getElementById('xlsxFileInput').click()">
+      📂 استيراد ملف Excel (.xlsx / .csv)
+    </button>
+
+    <div class="sheet-selector" id="sheetSelectorBox">
+      <label for="sheetSelect">الورقة:</label>
+      <select id="sheetSelect"></select>
+    </div>
+
+    <label for="monthSelect">الشهر:</label>
+    <select id="monthSelect">
+      <option value="1">يناير (01)</option>
+      <option value="2">فبراير (02)</option>
+      <option value="3">مارس (03)</option>
+      <option value="4">أبريل (04)</option>
+      <option value="5">مايو (05)</option>
+      <option value="6">يونيو (06)</option>
+      <option value="7">يوليو (07)</option>
+      <option value="8">أغسطس (08)</option>
+      <option value="9">سبتمبر (09)</option>
+      <option value="10">أكتوبر (10)</option>
+      <option value="11" selected>نوفمبر (11)</option>
+      <option value="12">ديسمبر (12)</option>
+    </select>
+
+    <label for="yearInput">السنة:</label>
+    <input type="number" id="yearInput" value="2026" min="2000" max="2099" style="width:78px">
+
+    <input type="text" id="searchCode" placeholder="بحث بالكود..." style="width:120px">
+  </div>
+
+  <div class="toolbar-group">
+    <button type="button" class="btn btn-demo" onclick="loadSampleData()">🔄 بيانات تجريبية</button>
+    <button type="button" class="btn btn-export" onclick="exportToTrueXLSX()">📥 تصدير Excel (.xlsx) منسق</button>
+    <button type="button" class="btn btn-print" onclick="window.print()">🖨️ طباعة</button>
+  </div>
+</div>
+
+<div class="status-bar" id="statusBar">
+  <span id="statusText">جاهز: اضغط على «استيراد ملف Excel (.xlsx / .csv)» لاختيار ملفك.</span>
+  <div class="legend">
+    <span class="badge bg-present">حضور (وقت في E)</span>
+    <span class="badge bg-absent">غياب (لا يوجد سجل)</span>
+    <span class="badge bg-other">نص آخر في E (A/L , M...)</span>
+  </div>
+</div>
+
+<div class="table-wrapper">
+  <table id="attendanceTable">
+    <thead id="tableHead"></thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+// ==================== 1. الحالة العامة ====================
+const arabicDays = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+let attendanceMap = {}; // { "193": { "2026-11-01": { status: "حضور", type: "present" } } }
+let employeeCodes = [];
+let loadedWorkbookSheets = {}; // { sheetName: rows[][] }
+
+function setStatus(msg, type = 'info') {
+  const bar = document.getElementById('statusBar');
+  const txt = document.getElementById('statusText');
+  bar.className = 'status-bar' + (type === 'error' ? ' error' : type === 'success' ? ' success' : '');
+  txt.textContent = msg;
+}
+
+// ==================== 2. قارئ ZIP / XLSX مدمج بالكامل بدون مكتبات خارجية ====================
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    table[i] = c;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let crc = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) crc = CRC_TABLE[(crc ^ buf[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+async function inflateRaw(compressedBytes) {
+  if (typeof DecompressionStream !== 'undefined') {
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    writer.write(compressedBytes);
+    writer.close();
+    const reader = ds.readable.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      total += value.length;
+    }
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) { out.set(c, offset); offset += c.length; }
+    return out;
+  }
+  throw new Error('المتصفح لا يدعم فك ضغط الملفات مباشرة، يرجى استخدام Chrome أو Edge حديث.');
+}
+
+async function unzipXlsx(arrayBuffer) {
+  const view = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  const decoder = new TextDecoder('utf-8');
+
+  // البحث عن End of Central Directory (EOCD)
+  let eocdOffset = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) throw new Error('الملف ليس بصيغة XLSX صالحة (تأكد أنه ملف Excel .xlsx وليس .xls قديم).');
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  let cdOffset = view.getUint32(eocdOffset + 16, true);
+  const files = {};
+
+  for (let i = 0; i < totalEntries; i++) {
+    if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdOffset + 10, true);
+    const compSize = view.getUint32(cdOffset + 20, true);
+    const nameLen = view.getUint16(cdOffset + 28, true);
+    const extraLen = view.getUint16(cdOffset + 30, true);
+    const commentLen = view.getUint16(cdOffset + 32, true);
+    const localHeaderOffset = view.getUint32(cdOffset + 42, true);
+
+    const fileName = decoder.decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+
+    // قراءة Local File Header للحصول على الإزاحة الدقيقة للبيانات
+    const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const compData = bytes.subarray(dataStart, dataStart + compSize);
+
+    if (!fileName.endsWith('/')) {
+      let rawBytes;
+      if (method === 0) rawBytes = compData;
+      else if (method === 8) rawBytes = await inflateRaw(compData);
+      else continue;
+      files[fileName] = decoder.decode(rawBytes);
+    }
+  }
+  return files;
+}
+
+function colLettersToIndex(letters) {
+  let idx = 0;
+  for (let i = 0; i < letters.length; i++) {
+    idx = idx * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return idx - 1;
+}
+
+function parseXmlDom(xmlStr) {
+  return new DOMParser().parseFromString(xmlStr, 'application/xml');
+}
+
+function parseSharedStrings(xmlStr) {
+  if (!xmlStr) return [];
+  const doc = parseXmlDom(xmlStr);
+  const siNodes = doc.getElementsByTagName('si');
+  const list = [];
+  for (let i = 0; i < siNodes.length; i++) {
+    const tNodes = siNodes[i].getElementsByTagName('t');
+    let fullText = '';
+    for (let j = 0; j < tNodes.length; j++) {
+      fullText += tNodes[j].textContent || '';
+    }
+    list.push(fullText);
+  }
+  return list;
+}
+
+function parseSheetXml(xmlStr, sharedStrings) {
+  const doc = parseXmlDom(xmlStr);
+  const rowNodes = doc.getElementsByTagName('row');
+  const rows = [];
+  for (let r = 0; r < rowNodes.length; r++) {
+    const cNodes = rowNodes[r].getElementsByTagName('c');
+    const rowArr = [];
+    for (let c = 0; c < cNodes.length; c++) {
+      const cell = cNodes[c];
+      const ref = cell.getAttribute('r') || '';
+      const colMatch = ref.match(/^([A-Z]+)/);
+      const colIdx = colMatch ? colLettersToIndex(colMatch[1]) : c;
+      const type = cell.getAttribute('t') || '';
+      let val = '';
+
+      if (type === 'inlineStr') {
+        const t = cell.getElementsByTagName('t')[0];
+        val = t ? t.textContent : '';
+      } else {
+        const v = cell.getElementsByTagName('v')[0];
+        if (v) {
+          val = v.textContent;
+          if (type === 's') {
+            val = sharedStrings[parseInt(val, 10)] ?? '';
+          }
+        }
+      }
+      rowArr[colIdx] = { raw: val, type: type };
+    }
+    rows.push(rowArr);
+  }
+  return rows;
+}
+
+async function readXlsxWorkbook(arrayBuffer) {
+  const files = await unzipXlsx(arrayBuffer);
+  const sharedStrings = parseSharedStrings(files['xl/sharedStrings.xml']);
+
+  // قراءة أسماء أوراق العمل وربطها بالملفات
+  const sheetMap = [];
+  if (files['xl/workbook.xml'] && files['xl/_rels/workbook.xml.rels']) {
+    const wbDoc = parseXmlDom(files['xl/workbook.xml']);
+    const relsDoc = parseXmlDom(files['xl/_rels/workbook.xml.rels']);
+    const rels = {};
+    const relNodes = relsDoc.getElementsByTagName('Relationship');
+    for (let i = 0; i < relNodes.length; i++) {
+      const id = relNodes[i].getAttribute('Id');
+      let target = relNodes[i].getAttribute('Target') || '';
+      if (target.startsWith('/')) target = target.slice(1);
+      else if (!target.startsWith('xl/')) target = 'xl/' + target;
+      rels[id] = target;
+    }
+    const sheetNodes = wbDoc.getElementsByTagName('sheet');
+    for (let i = 0; i < sheetNodes.length; i++) {
+      const name = sheetNodes[i].getAttribute('name') || `Sheet${i + 1}`;
+      const rId = sheetNodes[i].getAttribute('r:id') || sheetNodes[i].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      if (rels[rId] && files[rels[rId]]) {
+        sheetMap.push({ name, path: rels[rId] });
+      }
+    }
+  }
+
+  // احتياطي في حال اختلاف المسارات
+  if (sheetMap.length === 0) {
+    Object.keys(files).filter(k => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort().forEach((path, idx) => {
+      sheetMap.push({ name: `Sheet${idx + 1}`, path });
+    });
+  }
+
+  const result = {};
+  for (const s of sheetMap) {
+    result[s.name] = parseSheetXml(files[s.path], sharedStrings);
+  }
+  return result;
+}
+
+// ==================== 3. تحليل القيم (التاريخ، الكود، وقاعدة عمود E) ====================
+function normalizeDate(cellObj) {
+  if (!cellObj || cellObj.raw === undefined || cellObj.raw === null) return null;
+  const str = String(cellObj.raw).trim();
+  if (!str) return null;
+
+  // رقم تسلسلي في Excel (مثل 46327 = 2026-11-01)
+  if (cellObj.type !== 's' && cellObj.type !== 'str' && !isNaN(str) && Number(str) > 20000 && Number(str) < 100000) {
+    const serial = Math.floor(Number(str));
+    const utcDays = serial - 25569;
+    const d = new Date(utcDays * 86400 * 1000);
+    if (!isNaN(d.getTime())) {
+      const y = d.getUTCFullYear();
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+  }
+
+  // صيغة YYYY-MM-DD أو YYYY/MM/DD
+  let m1 = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (m1) return `${m1[1]}-${m1[2].padStart(2, '0')}-${m1[3].padStart(2, '0')}`;
+
+  // صيغة DD/MM/YYYY أو DD-MM-YYYY
+  let m2 = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if (m2) return `${m2[3]}-${m2[2].padStart(2, '0')}-${m2[1].padStart(2, '0')}`;
+
+  return null;
+}
+
+function evaluateColumnE(cellObj) {
+  if (!cellObj || cellObj.raw === undefined || cellObj.raw === null) return null;
+  const val = String(cellObj.raw).trim();
+  if (!val) return null;
+
+  // 1) في Excel الوقت يُخزن كرقم عشري (مثل 0.620833 لـ 2:54 PM) أو رقم تاريخ+وقت
+  if (cellObj.type !== 's' && cellObj.type !== 'str' && cellObj.type !== 'inlineStr' && !isNaN(val)) {
+    const num = Number(val);
+    if (num > 0) {
+      return { status: 'حضور', type: 'present' };
+    }
+  }
+
+  // 2) نص يمثل وقتاً مثل "2:54 PM" أو "14:30" أو "08:15:00"
+  const timeRegex = /^(\d{1,2}):(\d{2})(:\d{2})?(\s*(AM|PM|ص|م))?$/i;
+  if (timeRegex.test(val)) {
+    return { status: 'حضور', type: 'present' };
+  }
+
+  // 3) غير ذلك: يكتبها زي ما هي (مثل A/L أو M أو إجازة)
+  return { status: val, type: 'other' };
+}
+
+function processSheetRows(rows) {
+  const newMap = {};
+  const codesSet = new Set();
+  const monthCounts = {};
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (!row || row.length === 0) continue;
+
+    const codeCell = row[0]; // العمود A: Code
+    const dateCell = row[2]; // العمود C: date
+    const colECell = row[4]; // العمود E: IN
+
+    const code = codeCell && codeCell.raw !== undefined ? String(codeCell.raw).trim() : '';
+    if (!code || code.toLowerCase() === 'code' || code === 'الكود' || isNaN(Number(code)) && code.length > 15) continue;
+
+    const isoDate = normalizeDate(dateCell);
+    codesSet.add(code);
+    if (!newMap[code]) newMap[code] = {};
+
+    if (isoDate) {
+      const ym = isoDate.slice(0, 7);
+      monthCounts[ym] = (monthCounts[ym] || 0) + 1;
+
+      const evalRes = evaluateColumnE(colECell);
+      if (evalRes) {
+        // إذا كان مسجلاً حضور بالفعل في نفس اليوم لا نستبدله بقيمة أضعف
+        if (!newMap[code][isoDate] || evalRes.type === 'present') {
+          newMap[code][isoDate] = evalRes;
+        }
+      }
+    }
+  }
+
+  employeeCodes = Array.from(codesSet).sort((a, b) => {
+    const na = Number(a), nb = Number(b);
+    return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b);
+  });
+  attendanceMap = newMap;
+
+  // تحديد الشهر والسنة الأكثر تكراراً في الملف تلقائياً
+  const topYm = Object.keys(monthCounts).sort((a, b) => monthCounts[b] - monthCounts[a])[0];
+  if (topYm) {
+    const [y, m] = topYm.split('-');
+    document.getElementById('yearInput').value = parseInt(y, 10);
+    document.getElementById('monthSelect').value = parseInt(m, 10);
+  }
+
+  renderTable();
+  return employeeCodes.length;
+}
+
+// ==================== 4. معالجة رفع الملفات (XLSX و CSV) ====================
+document.getElementById('xlsxFileInput').addEventListener('change', async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  setStatus(`جاري قراءة الملف: ${file.name} ...`);
+  try {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'csv' || ext === 'txt') {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+      const sep = (lines[0] && lines[0].includes(';')) ? ';' : ',';
+      const rows = lines.map(line => line.split(sep).map(v => ({ raw: v.replace(/^"|"$/g, '').trim(), type: 'str' })));
+      loadedWorkbookSheets = { 'CSV': rows };
+      document.getElementById('sheetSelectorBox').style.display = 'none';
+      const count = processSheetRows(rows);
+      setStatus(`تم استيراد ${count} موظف من ملف CSV بنجاح.`, 'success');
+    } else {
+      const buffer = await file.arrayBuffer();
+      loadedWorkbookSheets = await readXlsxWorkbook(buffer);
+      const sheetNames = Object.keys(loadedWorkbookSheets);
+      if (sheetNames.length === 0) throw new Error('لم يتم العثور على أوراق عمل داخل الملف.');
+
+      const sheetSelect = document.getElementById('sheetSelect');
+      sheetSelect.innerHTML = '';
+      sheetNames.forEach(name => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        sheetSelect.appendChild(opt);
+      });
+      document.getElementById('sheetSelectorBox').style.display = sheetNames.length > 1 ? 'inline-flex' : 'none';
+
+      const count = processSheetRows(loadedWorkbookSheets[sheetNames[0]]);
+      setStatus(`تم استيراد الملف (${file.name}) بنجاح — عدد الأكواد: ${count} موظف.`, 'success');
+    }
+  } catch (err) {
+    console.error(err);
+    setStatus(`خطأ في قراءة الملف: ${err.message}`, 'error');
+  }
+  e.target.value = '';
+});
+
+document.getElementById('sheetSelect').addEventListener('change', function() {
+  const name = this.value;
+  if (loadedWorkbookSheets[name]) {
+    const count = processSheetRows(loadedWorkbookSheets[name]);
+    setStatus(`تم عرض الورقة «${name}» — عدد الأكواد: ${count} موظف.`, 'success');
+  }
+});
+
+// ==================== 5. رسم الجدول الشهري الكامل ====================
+function getMonthDays(year, month) {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const list = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateObj = new Date(year, month - 1, d);
+    const dayName = arabicDays[dateObj.getDay()];
+    const dd = String(d).padStart(2, '0');
+    const mm = String(month).padStart(2, '0');
+    list.push({
+      dayName,
+      displayDate: `${dd}/${mm}/${year}`,
+      isoDate: `${year}-${mm}-${dd}`
+    });
+  }
+  return list;
+}
+
+function renderTable() {
+  const year = parseInt(document.getElementById('yearInput').value, 10) || 2026;
+  const month = parseInt(document.getElementById('monthSelect').value, 10) || 11;
+  const search = document.getElementById('searchCode').value.trim();
+  const days = getMonthDays(year, month);
+
+  const thead = document.getElementById('tableHead');
+  const tbody = document.getElementById('tableBody');
+
+  // بناء الرأس
+  let trDays = '<tr><th class="sticky-col" rowspan="2">الكود</th>';
+  let trDates = '<tr>';
+  days.forEach(d => {
+    trDays += `<th>${d.dayName}</th>`;
+    trDates += `<th>${d.displayDate}</th>`;
+  });
+  trDays += '<th class="summary-col" rowspan="2">إجمالي الحضور</th><th class="summary-col" rowspan="2">إجمالي الغياب</th></tr>';
+  trDates += '</tr>';
+  thead.innerHTML = trDays + trDates;
+
+  // بناء الصفوف
+  const filteredCodes = search ? employeeCodes.filter(c => c.includes(search)) : employeeCodes;
+  if (filteredCodes.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="${days.length + 3}" style="padding:20px;color:#64748b;font-weight:700;">لا توجد بيانات للعرض. قم باستيراد ملف Excel (.xlsx) أو اضغط على «بيانات تجريبية».</td></tr>`;
+    return;
+  }
+
+  let htmlRows = '';
+  filteredCodes.forEach(code => {
+    let presentCount = 0;
+    let absentCount = 0;
+    let rowHtml = `<tr><td class="sticky-col">${code}</td>`;
+
+    days.forEach(d => {
+      const rec = attendanceMap[code] && attendanceMap[code][d.isoDate];
+      let text = 'غياب';
+      let cls = 'cell-absent';
+      if (rec) {
+        text = rec.status;
+        if (rec.type === 'present') { cls = 'cell-present'; presentCount++; }
+        else { cls = 'cell-other'; }
+      } else {
+        absentCount++;
+      }
+      rowHtml += `<td class="${cls} cell-editable" onclick="editCell('${code}','${d.isoDate}')">${text}</td>`;
+    });
+
+    rowHtml += `<td class="summary-col" style="color:#15803d">${presentCount}</td>`;
+    rowHtml += `<td class="summary-col" style="color:#b91c1c">${absentCount}</td></tr>`;
+    htmlRows += rowHtml;
+  });
+
+  tbody.innerHTML = htmlRows;
+}
+
+function editCell(code, isoDate) {
+  const current = (attendanceMap[code] && attendanceMap[code][isoDate]) ? attendanceMap[code][isoDate].status : 'غياب';
+  const input = prompt(`تعديل حالة الكود (${code}) بتاريخ (${isoDate}):\n- اكتب وقت (مثل 08:30) أو "حضور" لتسجيل حضور\n- اكتب نصاً (مثل A/L أو إجازة) لإظهاره كما هو\n- اتركه فارغاً أو اكتب "غياب" لتسجيل غياب`, current);
+  if (input === null) return;
+  const trimmed = input.trim();
+  if (!attendanceMap[code]) attendanceMap[code] = {};
+
+  if (!trimmed || trimmed === 'غياب') {
+    delete attendanceMap[code][isoDate];
+  } else if (trimmed === 'حضور' || /^(\d{1,2}):(\d{2})/.test(trimmed)) {
+    attendanceMap[code][isoDate] = { status: 'حضور', type: 'present' };
+  } else {
+    attendanceMap[code][isoDate] = { status: trimmed, type: 'other' };
+  }
+  renderTable();
+}
+
+document.getElementById('monthSelect').addEventListener('change', renderTable);
+document.getElementById('yearInput').addEventListener('change', renderTable);
+document.getElementById('searchCode').addEventListener('input', renderTable);
+
+// ==================== 6. مولّد ملف Excel الحقيقي (.xlsx) بالتنسيق والألوان ====================
+function escapeXml(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function indexToColLetters(idx) {
+  let s = '';
+  idx += 1;
+  while (idx > 0) {
+    const rem = (idx - 1) % 26;
+    s = String.fromCharCode(65 + rem) + s;
+    idx = Math.floor((idx - 1) / 26);
+  }
+  return s;
+}
+
+function buildZipFile(entries) {
+  const encoder = new TextEncoder();
+  const fileRecords = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    const dataBytes = encoder.encode(entry.content);
+    const crc = crc32(dataBytes);
+
+    // Local file header (30 bytes)
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true); // UTF-8 flag
+    lv.setUint16(8, 0, true);      // Store (no compression)
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 0, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, dataBytes.length, true);
+    lv.setUint32(22, dataBytes.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+
+    fileRecords.push({ nameBytes, dataBytes, crc, offset, local });
+    offset += local.length + dataBytes.length;
+  }
+
+  const cdStart = offset;
+  const cdChunks = [];
+  let cdSize = 0;
+
+  for (const rec of fileRecords) {
+    const cd = new Uint8Array(46 + rec.nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 0, true);
+    cv.setUint32(16, rec.crc, true);
+    cv.setUint32(20, rec.dataBytes.length, true);
+    cv.setUint32(24, rec.dataBytes.length, true);
+    cv.setUint16(28, rec.nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, rec.offset, true);
+    cd.set(rec.nameBytes, 46);
+    cdChunks.push(cd);
+    cdSize += cd.length;
+  }
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, fileRecords.length, true);
+  ev.setUint16(10, fileRecords.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, cdStart, true);
+  ev.setUint16(20, 0, true);
+
+  const totalBytes = cdStart + cdSize + 22;
+  const out = new Uint8Array(totalBytes);
+  let pos = 0;
+  for (const rec of fileRecords) {
+    out.set(rec.local, pos); pos += rec.local.length;
+    out.set(rec.dataBytes, pos); pos += rec.dataBytes.length;
+  }
+  for (const cd of cdChunks) {
+    out.set(cd, pos); pos += cd.length;
+  }
+  out.set(eocd, pos);
+  return out;
+}
+
+function exportToTrueXLSX() {
+  if (employeeCodes.length === 0) {
+    setStatus('لا توجد بيانات لتصديرها. قم باستيراد ملف أولاً.', 'error');
+    return;
+  }
+
+  const year = parseInt(document.getElementById('yearInput').value, 10) || 2026;
+  const month = parseInt(document.getElementById('monthSelect').value, 10) || 11;
+  const days = getMonthDays(year, month);
+  const totalCols = days.length + 3; // الكود + الأيام + إجمالي الحضور + إجمالي الغياب
+
+  // تعريف الأنماط (Styles) في XLSX:
+  // s="1": رأس الجدول (رمادي فاتح + عريض + حدود)
+  // s="2": كود الموظف (رمادي + عريض)
+  // s="3": حضور (أخضر #92D050 + نص أسود عريض)
+  // s="4": غياب (أحمر #FF0000 + نص أبيض عريض)
+  // s="5": نص آخر (أصفر #FFEB3B + نص أسود عريض)
+  // s="6": الإجماليات (أزرق فاتح + عريض)
+  const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <fonts count="4">
+    <font><sz val="11"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FF000000"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>
+    <font><b/><sz val="11"/><color rgb="FF1E3A8A"/><name val="Arial"/></font>
+  </fonts>
+  <fills count="7">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FF92D050"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFF0000"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFFFEB3B"/></patternFill></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFDBEAFE"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border/>
+    <border>
+      <left style="thin"><color rgb="FF475569"/></left>
+      <right style="thin"><color rgb="FF475569"/></right>
+      <top style="thin"><color rgb="FF475569"/></top>
+      <bottom style="thin"><color rgb="FF475569"/></bottom>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="7">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+  let colsXml = '<cols>';
+  for (let c = 1; c <= totalCols; c++) {
+    colsXml += `<col min="${c}" max="${c}" width="14" customWidth="1"/>`;
+  }
+  colsXml += '</cols>';
+
+  let rowsXml = '';
+
+  // الصف 1: أسماء الأيام
+  rowsXml += '<row r="1" ht="24" customHeight="1">';
+  rowsXml += `<c r="A1" t="inlineStr" s="1"><is><t>الكود</t></is></c>`;
+  days.forEach((d, idx) => {
+    const col = indexToColLetters(idx + 1);
+    rowsXml += `<c r="${col}1" t="inlineStr" s="1"><is><t>${escapeXml(d.dayName)}</t></is></c>`;
+  });
+  const colPres = indexToColLetters(days.length + 1);
+  const colAbs = indexToColLetters(days.length + 2);
+  rowsXml += `<c r="${colPres}1" t="inlineStr" s="1"><is><t>إجمالي الحضور</t></is></c>`;
+  rowsXml += `<c r="${colAbs}1" t="inlineStr" s="1"><is><t>إجمالي الغياب</t></is></c>`;
+  rowsXml += '</row>';
+
+  // الصف 2: التواريخ
+  rowsXml += '<row r="2" ht="22" customHeight="1">';
+  rowsXml += `<c r="A2" t="inlineStr" s="1"><is><t>Code</t></is></c>`;
+  days.forEach((d, idx) => {
+    const col = indexToColLetters(idx + 1);
+    rowsXml += `<c r="${col}2" t="inlineStr" s="1"><is><t>${escapeXml(d.displayDate)}</t></is></c>`;
+  });
+  rowsXml += `<c r="${colPres}2" t="inlineStr" s="1"><is><t>Present</t></is></c>`;
+  rowsXml += `<c r="${colAbs}2" t="inlineStr" s="1"><is><t>Absent</t></is></c>`;
+  rowsXml += '</row>';
+
+  // صفوف الموظفين
+  employeeCodes.forEach((code, rIdx) => {
+    const excelRow = rIdx + 3;
+    let presentCount = 0;
+    let absentCount = 0;
+
+    rowsXml += `<row r="${excelRow}" ht="20" customHeight="1">`;
+    if (!isNaN(Number(code))) {
+      rowsXml += `<c r="A${excelRow}" s="2"><v>${Number(code)}</v></c>`;
+    } else {
+      rowsXml += `<c r="A${excelRow}" t="inlineStr" s="2"><is><t>${escapeXml(code)}</t></is></c>`;
+    }
+
+    days.forEach((d, dIdx) => {
+      const col = indexToColLetters(dIdx + 1);
+      const rec = attendanceMap[code] && attendanceMap[code][d.isoDate];
+      let val = 'غياب';
+      let styleId = 4;
+      if (rec) {
+        val = rec.status;
+        if (rec.type === 'present') { styleId = 3; presentCount++; }
+        else { styleId = 5; }
+      } else {
+        absentCount++;
+      }
+      rowsXml += `<c r="${col}${excelRow}" t="inlineStr" s="${styleId}"><is><t>${escapeXml(val)}</t></is></c>`;
+    });
+
+    rowsXml += `<c r="${colPres}${excelRow}" s="6"><v>${presentCount}</v></c>`;
+    rowsXml += `<c r="${colAbs}${excelRow}" s="6"><v>${absentCount}</v></c>`;
+    rowsXml += '</row>';
+  });
+
+  const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="2" xSplit="1" topLeftCell="B3" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>
+  ${colsXml}
+  <sheetData>${rowsXml}</sheetData>
+</worksheet>`;
+
+  const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+  const relsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+  const wbXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="الحضور الشهري" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`;
+
+  const wbRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+  const zipBytes = buildZipFile([
+    { name: '[Content_Types].xml', content: contentTypesXml },
+    { name: '_rels/.rels', content: relsXml },
+    { name: 'xl/workbook.xml', content: wbXml },
+    { name: 'xl/_rels/workbook.xml.rels', content: wbRelsXml },
+    { name: 'xl/styles.xml', content: stylesXml },
+    { name: 'xl/worksheets/sheet1.xml', content: sheetXml }
+  ]);
+
+  const blob = new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `الحضور_الشهري_${year}_${String(month).padStart(2, '0')}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  setStatus(`تم تصدير ملف Microsoft Excel (.xlsx) الأصلي بنجاح لجميع الأكواد (${employeeCodes.length} موظف).`, 'success');
+}
+
+// ==================== 7. بيانات تجريبية من صورتك ====================
+function loadSampleData() {
+  const sampleRows = [
+    [{raw:'Code'}, {raw:'NAME'}, {raw:'date'}, {raw:'branch'}, {raw:'IN'}],
+    [{raw:'193'}, {raw:'193'}, {raw:'2026-11-01'}, {raw:'Tagamoa'}, {raw:'2:54 PM'}],
+    [{raw:'223'}, {raw:'223'}, {raw:'2026-11-01'}, {raw:'HR'}, {raw:'11:25 AM'}],
+    [{raw:'239'}, {raw:'239'}, {raw:'2026-11-01'}, {raw:'أسيوط'}, {raw:'12:26 PM'}],
+    [{raw:'254'}, {raw:'254'}, {raw:'2026-11-01'}, {raw:'فيصل ٢٠'}, {raw:'7:07 PM'}],
+    [{raw:'262'}, {raw:'262'}, {raw:'2026-11-01'}, {raw:'Tagamoa'}, {raw:'2:57 PM'}],
+    [{raw:'294'}, {raw:'294'}, {raw:'2026-11-01'}, {raw:'كافه محمد نجيب'}, {raw:'9:06 PM'}],
+    [{raw:'320'}, {raw:'320'}, {raw:'2026-11-01'}, {raw:'Tagamoa'}, {raw:'2:55 PM'}],
+    [{raw:'393'}, {raw:'اسلام شرقاوي'}, {raw:'2026-11-01'}, {raw:'الحركة'}, {raw:'A/L'}],
+    [{raw:'399'}, {raw:'399'}, {raw:'2026-11-01'}, {raw:'Tagamoa'}, {raw:'10:49 PM'}],
+    [{raw:'407'}, {raw:'407'}, {raw:'2026-11-01'}, {raw:'Tagamoa'}, {raw:'2:55 PM'}],
+    [{raw:'438'}, {raw:'438'}, {raw:'2026-11-01'}, {raw:'HR'}, {raw:'10:51 AM'}],
+    [{raw:'550'}, {raw:'550'}, {raw:'2026-11-01'}, {raw:'مخزن نجيب'}, {raw:'A/L'}],
+    [{raw:'940'}, {raw:'940'}, {raw:'2026-11-01'}, {raw:'مخزن نجيب'}, {raw:'M'}],
+    [{raw:'950'}, {raw:'950'}, {raw:'2026-11-01'}, {raw:'Tagamoa'}, {raw:'6:52 AM'}]
+  ];
+  processSheetRows(sampleRows);
+  setStatus('تم تحميل البيانات التجريبية من صورتك. جرب الآن استيراد ملف .xlsx الخاص بك أو التصدير.', 'info');
+}
+
+loadSampleData();
+</script>
+</body>
+</html>
